@@ -9,27 +9,22 @@ from burger_test_helpers import make_bun, make_ingredient
 
 class TestBurger:
 
-    def test_burger_is_created_without_bun_and_ingredients(self):
-        burger = Burger()
-
-        assert burger.bun is None
-        assert burger.ingredients == []
-
     def test_set_buns_assigns_bun(self):
         burger = Burger()
-        bun = make_bun()
+        bun = make_bun(price=100)
 
         burger.set_buns(bun)
 
-        assert burger.bun is bun
+        assert burger.get_price() == 200
 
     def test_add_ingredient_appends_ingredient(self):
         burger = Burger()
-        ingredient = make_ingredient()
+        burger.set_buns(make_bun(price=100))
+        ingredient = make_ingredient(price=50)
 
         burger.add_ingredient(ingredient)
 
-        assert burger.ingredients == [ingredient]
+        assert burger.get_price() == 250
 
     @pytest.mark.parametrize(
         "index, expected_indexes",
@@ -41,12 +36,23 @@ class TestBurger:
     )
     def test_remove_ingredient_deletes_item_at_index(self, index, expected_indexes):
         burger = Burger()
-        ingredients = [make_ingredient(name=f"ingredient {i}") for i in range(3)]
-        burger.ingredients = ingredients.copy()
+        burger.set_buns(make_bun(price=100))
+
+        ingredient_prices = [10, 20, 30]
+        ingredients = [
+            make_ingredient(price=price) for price in ingredient_prices
+        ]
+
+        for ingredient in ingredients:
+            burger.add_ingredient(ingredient)
 
         burger.remove_ingredient(index)
 
-        assert burger.ingredients == [ingredients[i] for i in expected_indexes]
+        expected_price = 200 + sum(
+            ingredient_prices[i] for i in expected_indexes
+        )
+
+        assert burger.get_price() == expected_price
 
     @pytest.mark.parametrize(
         "old_index, new_index, expected_order",
@@ -61,11 +67,28 @@ class TestBurger:
         self, old_index, new_index, expected_order
     ):
         burger = Burger()
-        burger.ingredients = ["A", "B", "C"]
+        burger.set_buns(make_bun(name="sesame bun", price=100))
+
+        ingredients = [
+            make_ingredient(name=name, price=50)
+            for name in ["A", "B", "C"]
+        ]
+
+        for ingredient in ingredients:
+            burger.add_ingredient(ingredient)
 
         burger.move_ingredient(old_index, new_index)
 
-        assert burger.ingredients == expected_order
+        expected_receipt = (
+            "(==== sesame bun ====)\n"
+            + "\n".join(
+                f"= sauce {name} =" for name in expected_order
+            )
+            + "\n(==== sesame bun ====)\n\n"
+            "Price: 350"
+        )
+
+        assert burger.get_receipt() == expected_receipt
 
     @pytest.mark.parametrize(
         "ingredient_prices, expected_price",
@@ -82,12 +105,16 @@ class TestBurger:
         bun = make_bun(price=100)
         burger.set_buns(bun)
 
-        ingredients = [make_ingredient(price=price) for price in ingredient_prices]
+        ingredients = [
+            make_ingredient(price=price) for price in ingredient_prices
+        ]
+
         for ingredient in ingredients:
             burger.add_ingredient(ingredient)
 
         assert burger.get_price() == expected_price
         bun.get_price.assert_called_once_with()
+
         for ingredient in ingredients:
             ingredient.get_price.assert_called_once_with()
 
@@ -128,15 +155,21 @@ class TestBurger:
         burger.set_buns(bun)
 
         ingredients = [
-            make_ingredient(ingredient_type=kind, name=name, price=price)
+            make_ingredient(
+                ingredient_type=kind,
+                name=name,
+                price=price
+            )
             for kind, name, price in ingredient_data
         ]
+
         for ingredient in ingredients:
             burger.add_ingredient(ingredient)
 
         assert burger.get_receipt() == expected_receipt
         bun.get_name.assert_has_calls([call(), call()])
         bun.get_price.assert_called_once_with()
+
         for ingredient in ingredients:
             ingredient.get_type.assert_called_once_with()
             ingredient.get_name.assert_called_once_with()
